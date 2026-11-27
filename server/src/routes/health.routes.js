@@ -1,17 +1,25 @@
-
 import { Router } from "express";
+import { sql } from "../db/index.js";
 
 const router = Router();
 
-router.get("/", (req, res) => {
-  res.status(200).json({
-    success: true,
+router.get("/", async (req, res) => {
+  let database = "connected";
+
+  try {
+    await sql`select 1`;
+  } catch {
+    database = "unreachable";
+  }
+
+  res.status(database === "connected" ? 200 : 503).json({
+    success: database === "connected",
     service: "StockSentry API",
-    status: "operational",
+    status: database === "connected" ? "operational" : "degraded",
     environment: process.env.NODE_ENV || "development",
     timestamp: new Date().toISOString(),
     uptime: Math.floor(process.uptime()),
-    database: "not_configured",
+    database,
   });
 });
 

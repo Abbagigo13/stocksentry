@@ -1,4 +1,3 @@
-
 import React, { useState } from "react";
 import {
   BrainCircuit,
@@ -10,139 +9,239 @@ import {
   ChevronDown,
   RefreshCw,
   Zap,
+  AlertTriangle,
 } from "lucide-react";
+import { NavLink } from "react-router-dom";
 
 import {
+  EmptyState,
+  ErrorBox,
+  Loading,
   Metric,
   Panel,
   PageHeading,
-  DemoNotice,
 } from "../components/dashboard/DashboardUI.jsx";
+import { useApi, useAction } from "../hooks/useApi.js";
+import { useWorkspace } from "../hooks/Workspace.jsx";
+import { api } from "../lib/api.js";
+import { shortDateTime } from "../lib/format.js";
 
-const agents = [
-  {
-    name: "Research Agent",
-    role: "Equity intelligence",
-    status: "Ready",
-    icon: FileSearch,
-    description: "Collects company information, filings and market research.",
-  },
-  {
-    name: "Quant Agent",
-    role: "Quantitative analysis",
-    status: "Ready",
-    icon: Activity,
-    description: "Evaluates quantitative signals and statistical models.",
-  },
-  {
-    name: "Portfolio Agent",
-    role: "Portfolio construction",
-    status: "Idle",
-    icon: Wallet,
-    description: "Evaluates allocation scenarios and portfolio constraints.",
-  },
-  {
-    name: "Risk Guardian",
-    role: "Policy enforcement",
-    status: "Monitoring",
-    icon: ShieldCheck,
-    description: "Monitors exposure, concentration and risk policies.",
-  },
-];
+const ICONS = {
+  research_agent: FileSearch,
+  quant_agent: Activity,
+  portfolio_agent: Wallet,
+  risk_guardian: ShieldCheck,
+};
+
+const AGENT_LABELS = {
+  research_agent: "Research Agent",
+  quant_agent: "Quant Agent",
+  portfolio_agent: "Portfolio Agent",
+  risk_guardian: "Risk Guardian",
+};
+
+function AgentActions({ agent, onRan }) {
+  const { portfolioId } = useWorkspace();
+
+  const [note, setNote] = useState(null);
+
+  const run = useAction(async () => {
+    setNote(null);
+    const res = await api.post(`/agents/${agent.name}/run`, { portfolioId });
+    if (agent.name === "portfolio_agent") {
+      setNote(
+        res.data.output?.noChange
+          ? res.data.output.summary
+          : "Proposal ready. Review and approve it on the Portfolio page."
+      );
+    }
+    onRan();
+  });
+
+  if (!agent.runnable) return null;
+
+  if (agent.name === "research_agent") {
+    return (
+      <NavLink className="ss-secondary-button" to="/app/research">
+        Open research workspace
+      </NavLink>
+    );
+  }
+
+  return (
+    <>
+      <button
+        className="ss-secondary-button"
+        disabled={!portfolioId || run.pending}
+        onClick={() => run.run()}
+      >
+        <Zap size={14} />
+        {run.pending
+          ? "Running..."
+          : agent.name === "portfolio_agent"
+            ? "Suggest a rebalance"
+            : "Run on active portfolio"}
+      </button>
+      {agent.name === "portfolio_agent" && (
+        <NavLink className="ss-secondary-button" to="/app/portfolio">
+          Open proposals
+        </NavLink>
+      )}
+      {note && <span className="ss-muted">{note}</span>}
+      {!portfolioId && <span className="ss-muted">Create a portfolio first.</span>}
+      {run.error && <ErrorBox error={run.error} />}
+    </>
+  );
+}
 
 export default function AgentNetwork() {
-  const [expanded, setExpanded] = useState("Research Agent");
+  const [expanded, setExpanded] = useState("research_agent");
+  const agents = useApi(() => api.get("/agents"), []);
+  const runs = useApi(() => api.get("/agents/runs", { limit: 10 }), []);
+
+  const refresh = () => {
+    agents.reload();
+    runs.reload();
+  };
+
+  const list = agents.data?.data ?? [];
+  const runnable = list.filter((a) => a.runnable).length;
+  const failed = (runs.data?.data ?? []).filter((r) => r.status === "failed").length;
 
   return (
     <>
       <PageHeading
         eyebrow="AUTONOMOUS INTELLIGENCE"
         title="Agent network"
-        description="Inspect the specialist agents responsible for research, analysis, portfolio construction and oversight."
+        description="The specialist agents behind research and risk oversight, and what they have run."
         action={
-          <button className="ss-secondary-button">
+          <button className="ss-secondary-button" onClick={refresh}>
             <RefreshCw size={14} />
             Refresh status
           </button>
         }
       />
 
-      <DemoNotice />
-
       <section className="ss-metrics-grid">
-        <Metric label="REGISTERED AGENTS" value="04" change="Configured agents" icon={BrainCircuit} />
-        <Metric label="READY" value="02" change="Demo status" icon={CheckCircle2} />
-        <Metric label="MONITORING" value="01" change="Demo status" icon={Activity} />
-        <Metric label="TASKS COMPLETED" value="18" change="Illustrative count" icon={Zap} />
+        <Metric
+          label="REGISTERED AGENTS"
+          value={String(list.length).padStart(2, "0")}
+          note="In the backend registry"
+          icon={BrainCircuit}
+        />
+        <Metric
+          label="RUNNABLE"
+          value={String(runnable).padStart(2, "0")}
+          note="Quant needs price history"
+          icon={CheckCircle2}
+        />
+        <Metric
+          label="RUNS LOGGED"
+          value={String(runs.data?.meta?.total ?? 0).padStart(2, "0")}
+          note="All time"
+          icon={Zap}
+        />
+        <Metric
+          label="RECENT FAILURES"
+          value={String(failed).padStart(2, "0")}
+          note="Of the last 10 runs"
+          tone={failed ? "negative" : undefined}
+          icon={AlertTriangle}
+        />
       </section>
 
       <Panel eyebrow="AGENT DIRECTORY" title="Specialist agents">
-        <div className="ss-agent-directory">
-          {agents.map((agent) => {
-            const Icon = agent.icon;
-            const isExpanded = expanded === agent.name;
+        {agents.loading && !agents.data ? (
+          <Loading />
+        ) : agents.error ? (
+          <ErrorBox error={agents.error} onRetry={agents.reload} />
+        ) : (
+          <div className="ss-agent-directory">
+            {list.map((agent) => {
+              const Icon = ICONS[agent.name] ?? BrainCircuit;
+              const open = expanded === agent.name;
+              const status = agent.runnable
+                ? (agent.lastRun?.status ?? "ready")
+                : "unavailable";
 
-            return (
-              <div
-                className={`ss-agent-card ${isExpanded ? "expanded" : ""}`}
-                key={agent.name}
-              >
-                <button
-                  className="ss-agent-card-main"
-                  onClick={() =>
-                    setExpanded(isExpanded ? null : agent.name)
-                  }
+              return (
+                <div
+                  className={`ss-agent-card ${open ? "expanded" : ""}`}
+                  key={agent.name}
                 >
-                  <div className="ss-agent-icon">
-                    <Icon size={20} />
-                  </div>
-
-                  <div className="ss-agent-info">
-                    <strong>{agent.name}</strong>
-                    <span>{agent.role}</span>
-                  </div>
-
-                  <span className={`ss-agent-status ${agent.status.toLowerCase()}`}>
-                    <i />
-                    {agent.status}
-                  </span>
-
-                  <ChevronDown size={16} />
-                </button>
-
-                {isExpanded && (
-                  <div className="ss-agent-details">
-                    <p>{agent.description}</p>
-                    <div>
-                      <span>Execution mode</span>
-                      <strong>Preview / Demo</strong>
+                  <button
+                    className="ss-agent-card-main"
+                    onClick={() => setExpanded(open ? null : agent.name)}
+                  >
+                    <div className="ss-agent-icon">
+                      <Icon size={20} />
                     </div>
-                    <div>
-                      <span>Last activity</span>
-                      <strong>16 Nov 2026</strong>
+
+                    <div className="ss-agent-info">
+                      <strong>{agent.label}</strong>
+                      <span>{agent.description}</span>
                     </div>
-                    <div>
-                      <span>Connection</span>
-                      <strong>Not connected to live agent runtime</strong>
+
+                    <span className={`ss-agent-status ${status}`}>
+                      <i />
+                      {status}
+                    </span>
+
+                    <ChevronDown size={16} />
+                  </button>
+
+                  {open && (
+                    <div className="ss-agent-details">
+                      <div>
+                        <span>Availability</span>
+                        <strong>
+                          {agent.runnable
+                            ? "Runnable"
+                            : `Not available. Needs: ${agent.requires}`}
+                        </strong>
+                      </div>
+                      <div>
+                        <span>Last run</span>
+                        <strong>
+                          {agent.lastRun?.completedAt
+                            ? shortDateTime(agent.lastRun.completedAt)
+                            : "Never"}
+                        </strong>
+                      </div>
+                      <AgentActions agent={agent} onRan={refresh} />
                     </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Panel>
 
-      <div className="ss-info-strip">
-        <BrainCircuit size={18} />
-        <div>
-          <strong>Agent execution environment</strong>
-          <p>
-            This interface currently displays configured agent concepts and
-            sample statuses. No autonomous live execution is being claimed.
-          </p>
-        </div>
-      </div>
+      <Panel eyebrow="EXECUTION LOG" title="Recent runs">
+        {runs.loading && !runs.data ? (
+          <Loading />
+        ) : runs.error ? (
+          <ErrorBox error={runs.error} onRetry={runs.reload} />
+        ) : runs.data.data.length === 0 ? (
+          <EmptyState>No agent runs yet.</EmptyState>
+        ) : (
+          <div className="ss-activity-list">
+            {runs.data.data.map((run) => (
+              <div className="ss-activity" key={run.id}>
+                <span className="ss-activity-dot" />
+                <div>
+                  <strong>
+                    {AGENT_LABELS[run.agentName] ?? run.agentName} · {run.status}
+                  </strong>
+                  <p>{run.error ?? run.output?.summary ?? run.task}</p>
+                  <span>{shortDateTime(run.createdAt)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
     </>
   );
 }

@@ -3,12 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#030305" />
-    <meta name="description" content="StockSentry — autonomous equity intelligence and portfolio risk." />
-    <title>StockSentry — Financial clarity, built for the next generation</title>
+    <meta name="theme-color" content="#0000ff" />
+    <script>
+      try {
+        var t = localStorage.getItem("stocksentry.theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <meta name="description" content="StockSentry: AI research, rules-based risk checks and onchain proof for Coinbase tokenized stocks on Base." />
+    <title>StockSentry | Research, risk and proof for tokenized stocks on Base</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   </head>
   <body>
     <div id="root"></div>

@@ -196,50 +196,24 @@ The diagram describes the intended architecture. Not all services and integratio
 
 ### Implemented
 
-- React and Vite frontend.
-- Landing page and product information pages.
-- Dashboard layout with shared navigation.
-- Overview, Research, Portfolio, Agents, Risk Center and Decision Ledger interfaces.
-- Illustrative dashboard data.
-- Node.js and Express backend.
-- Environment configuration and validation.
-- CORS and Helmet security middleware.
-- API health endpoint at `/api/v1/health`.
-- Initial PostgreSQL and Drizzle dependencies.
-
-### In Progress
-
-- PostgreSQL provisioning and connection.
-- Drizzle database configuration.
-- Initial database migrations.
-- Backend integration with the frontend.
-- Structured API modules.
+- React and Vite frontend with landing pages and a dashboard (Overview, Research, Portfolio, Agents, Risk Center, Decision Ledger), all reading live data from the API.
+- Node.js and Express API with PostgreSQL (Drizzle): portfolios, holdings, research, risk assessments, agent runs and an append-only decision ledger.
+- Coinbase Tokenized Stocks API integration (contract addresses, multipliers, NAV reference prices).
+- NAV-based portfolio valuation with stale-price flags and share-equivalent sizing.
+- Risk Guardian (rules-based concentration and diversification checks).
+- Portfolio Agent: proposes a simulated rebalance (deterministic trade sizing, risk re-check, human approve or reject, ledgered). No orders are ever placed.
+- Research Agent (Meta Muse Spark) producing validated, ledgered reports.
+- Public site (landing, markets, how it works, features, architecture, docs, FAQ) with live market data, and a Markets view of the top 50 tokenized stocks with search across the whole catalog (about 425 tokens).
+- Base-aligned design system (Base Blue, near-black ink, Space Grotesk and DM Sans) with light and dark modes. It follows the system setting until you pick one with the toggle.
+- Wallet sign-in (Sign-In with Ethereum). Portfolios, research, proposals and ledger records belong to the signed-in wallet.
+- Rate limits, input sanitizing for model prompts, and a live prompt-injection check.
+- SHA-256 evidence hashing with re-verification.
+- Onchain anchoring of evidence hashes to an `EvidenceRegistry` contract on Base Sepolia, signed from the user's own wallet with Base Builder Code attribution.
 
 ### Planned
 
-- Live market data integration.
-- Company research ingestion.
-- Quantitative analysis services.
-- Specialized AI agent orchestration.
-- Persistent portfolio management.
-- Risk assessment engine.
-- Decision ledger persistence.
-- Evidence hashing and verification.
-- Base network integration.
-- Authentication and user-specific workspaces.
-
-## Development Principles
-
-StockSentry follows these principles:
-
-1. **Explainability:** Analytical results should include their reasoning and supporting evidence.
-2. **Traceability:** Important analytical actions should be recorded.
-3. **Risk awareness:** Portfolio and investment analysis should consider risk, not only potential returns.
-4. **Modularity:** Each analytical capability should be independently maintainable.
-5. **Data integrity:** Financial values, source information and analytical records should be handled carefully.
-6. **Security:** Credentials, user information and financial data must be protected.
-7. **Honest system status:** Demonstration data must never be presented as live financial information.
-8. **Human oversight:** AI-generated analysis should not be mistaken for guaranteed investment advice.
+- Quant agent.
+- Smart contract wallet sign-in (ERC-1271).
 
 ## Getting Started
 
@@ -265,20 +239,38 @@ The Vite development server normally runs at:
 http://localhost:5173
 ```
 
-### Backend
+### Database
 
-Open another terminal:
+```bash
+docker compose up -d --wait   # PostgreSQL on port 5432
+cd server && npm install && cp .env.example .env
+npx drizzle-kit migrate
+```
+
+### Backend
 
 ```bash
 cd server
-npm install
 npm run dev
 ```
+
+The API loads the tokenized stock catalog on startup and refreshes it every 5 minutes. The frontend dev server proxies `/api` to the backend.
 
 The API normally runs at:
 
 ```text
 http://localhost:4000
+```
+
+### Tests
+
+```bash
+cd server
+npm test                # unit tests, no database needed
+npm run test:api        # API tests; needs a migrated scratch database:
+#   createdb stocksentry_test && DATABASE_URL=postgres://.../stocksentry_test npx drizzle-kit migrate
+#   TEST_DATABASE_URL=postgres://.../stocksentry_test npm run test:api
+npm run check:injection # live prompt-injection check (needs MODEL_API_KEY)
 ```
 
 ### Health Check
@@ -287,7 +279,7 @@ http://localhost:4000
 GET http://localhost:4000/api/v1/health
 ```
 
-The current health endpoint verifies that the API process is responding. Database connectivity is not yet part of the health check.
+The health endpoint also checks PostgreSQL connectivity and returns 503 if it is unreachable.
 
 ### Environment Variables
 
@@ -299,8 +291,17 @@ Example:
 PORT=4000
 NODE_ENV=development
 FRONTEND_URL=http://localhost:5173
-DATABASE_URL=
+DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/stocksentry
 DATABASE_SSL=false
+MODEL_API_KEY=            # Meta Model API key, needed for the Research Agent
+SESSION_SECRET=                 # long random string: openssl rand -hex 32
+AUTH_ALLOWED_DOMAINS=localhost:5173   # hosts your frontend is served from
+MODEL_NAME=muse-spark-1.3
+NAV_STALE_HOURS=24
+ANCHOR_REGISTRY_ADDRESS=0x...   # EvidenceRegistry on Base Sepolia
+ANCHOR_CHAIN_ID=84532
+ANCHOR_RPC_URL=https://sepolia.base.org
+BUILDER_CODE=bc_...             # public Base Builder Code
 ```
 
 Never commit actual credentials or API keys.

@@ -1,20 +1,19 @@
-
-import React from "react";
+import React, { useState } from "react";
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  LockKeyhole,
+  AlertTriangle,
+  Info,
+  Loader2,
+  Plus,
 } from "lucide-react";
 
-import { holdings } from "./dashboardData.js";
+import { useAuth } from "../../hooks/Auth.jsx";
+import { useWorkspace } from "../../hooks/Workspace.jsx";
+import { api } from "../../lib/api.js";
+import { num, pct, signedUsd, timeAgo, usd } from "../../lib/format.js";
 
-export function Metric({
-  label,
-  value,
-  change,
-  positive = true,
-  icon: Icon,
-}) {
+/* LAYOUT */
+
+export function Metric({ label, value, note, tone, icon: Icon }) {
   return (
     <article className="ss-metric">
       <div className="ss-metric-top">
@@ -24,15 +23,13 @@ export function Metric({
 
       <strong>{value}</strong>
 
-      {change && (
-        <div className={`ss-metric-change ${positive ? "positive" : ""}`}>
-          {positive ? (
-            <ArrowUpRight size={13} />
-          ) : (
-            <ArrowDownRight size={13} />
-          )}
-          <span>{change}</span>
-          <span className="ss-muted">demo data</span>
+      {note && (
+        <div
+          className={`ss-metric-change ${tone === "positive" ? "positive" : ""} ${
+            tone === "negative" ? "negative" : ""
+          }`}
+        >
+          <span>{note}</span>
         </div>
       )}
     </article>
@@ -55,12 +52,7 @@ export function Panel({ eyebrow, title, children, action }) {
   );
 }
 
-export function PageHeading({
-  eyebrow,
-  title,
-  description,
-  action,
-}) {
+export function PageHeading({ eyebrow, title, description, action }) {
   return (
     <div className="ss-page-heading">
       <div>
@@ -74,128 +66,251 @@ export function PageHeading({
   );
 }
 
-export function DemoNotice() {
+/* LOAD STATES */
+
+export function Loading({ label = "Loading..." }) {
   return (
-    <div className="ss-demo-notice">
-      <LockKeyhole size={15} />
-      <span>
-        Demonstration environment. All displayed figures, research results
-        and activity are illustrative, not live financial data.
-      </span>
+    <div className="ss-state">
+      <Loader2 size={16} className="ss-spin" />
+      <span>{label}</span>
     </div>
   );
 }
 
-export function PerformanceChart() {
+export function ErrorBox({ error, onRetry }) {
   return (
-    <div className="ss-chart-wrap">
-      <div className="ss-chart-summary">
-        <div>
-          <span className="ss-muted">Portfolio value</span>
-          <strong>$50,284.20</strong>
-        </div>
+    <div className="ss-state ss-state-error" role="alert">
+      <AlertTriangle size={16} />
+      <span>{error?.message ?? "Something went wrong."}</span>
+      {onRetry && (
+        <button className="ss-secondary-button" onClick={onRetry}>
+          Retry
+        </button>
+      )}
+    </div>
+  );
+}
 
-        <span className="ss-chart-gain">+8.42%</span>
-      </div>
+export function EmptyState({ children }) {
+  return <div className="ss-empty-state">{children}</div>;
+}
 
-      <div className="ss-chart">
-        <div className="ss-chart-grid">
-          <span>$55k</span>
-          <span>$50k</span>
-          <span>$45k</span>
-          <span>$40k</span>
-        </div>
+/** Explains how a value was computed. Shown on every page that shows money. */
+export function DataNotice({ children }) {
+  return (
+    <div className="ss-notice">
+      <Info size={15} />
+      <span>{children}</span>
+    </div>
+  );
+}
 
-        <svg
-          viewBox="0 0 720 210"
-          preserveAspectRatio="none"
-          role="img"
-          aria-label="Illustrative portfolio performance chart"
+export function ValuationNotice({ totals }) {
+  if (!totals || totals.positionCount === 0) return null;
+
+  const { valuationBasis, navPricedPositions, positionCount, stalePositions } =
+    totals;
+
+  const base =
+    valuationBasis === "nav"
+      ? "All positions are valued at the latest published NAV."
+      : valuationBasis === "mixed"
+        ? `${navPricedPositions} of ${positionCount} positions are valued at NAV. The rest use cost basis because the token publishes no NAV.`
+        : "No position has a published NAV, so values use cost basis.";
+
+  return (
+    <DataNotice>
+      {base} NAV is a reference value, not a live price
+      {stalePositions > 0 ? `, and ${stalePositions} NAV(s) are stale` : ""}.
+    </DataNotice>
+  );
+}
+
+/**
+ * Renders children once an active portfolio exists. Otherwise shows the load,
+ * error or "create your first portfolio" state.
+ */
+export function PortfolioGate({ children }) {
+  const { portfolio, loading, error, reload, createPortfolio } = useWorkspace();
+  const { legacyClaimAvailable } = useAuth();
+  const [claiming, setClaiming] = useState(false);
+  const [name, setName] = useState("My portfolio");
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState(null);
+
+  if (loading) return <Loading label="Loading workspace..." />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+
+  if (!portfolio) {
+    return (
+      <Panel eyebrow="GET STARTED" title="Create your first portfolio">
+        <form
+          className="ss-form-row"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setFormError(null);
+            try {
+              await createPortfolio(name.trim());
+            } catch (err) {
+              setFormError(err);
+            } finally {
+              setBusy(false);
+            }
+          }}
         >
-          <defs>
-            <linearGradient
-              id="ss-chart-fill"
-              x1="0"
-              y1="0"
-              x2="0"
-              y2="1"
+          <input
+            className="ss-input"
+            value={name}
+            maxLength={120}
+            onChange={(e) => setName(e.target.value)}
+            aria-label="Portfolio name"
+          />
+          <button
+            className="ss-new-research"
+            disabled={busy || !name.trim()}
+            type="submit"
+          >
+            <Plus size={16} />
+            Create portfolio
+          </button>
+        </form>
+        {formError && <ErrorBox error={formError} />}
+
+        {legacyClaimAvailable && (
+          <p className="ss-muted ss-form-hint">
+            Development server: data created before sign-in existed has no owner.{" "}
+            <button
+              className="ss-link-button"
+              disabled={claiming}
+              onClick={async () => {
+                setClaiming(true);
+                try {
+                  await api.post("/auth/claim-legacy");
+                  await reload();
+                } catch (err) {
+                  setFormError(err);
+                } finally {
+                  setClaiming(false);
+                }
+              }}
             >
-              <stop
-                offset="0%"
-                stopColor="#8375ff"
-                stopOpacity=".24"
-              />
-              <stop
-                offset="100%"
-                stopColor="#8375ff"
-                stopOpacity="0"
-              />
-            </linearGradient>
-          </defs>
+              {claiming ? "Claiming..." : "Claim it for this wallet"}
+            </button>
+          </p>
+        )}
+      </Panel>
+    );
+  }
 
-          <path
-            d="M0 155 C35 145 45 162 80 137 S125 142 160 115 S200 130 235 105 S280 119 315 87 S360 104 395 78 S440 93 475 67 S520 90 555 48 S600 70 635 43 S685 50 720 22 L720 210 L0 210 Z"
-            fill="url(#ss-chart-fill)"
-          />
+  return children(portfolio);
+}
 
-          <path
-            d="M0 155 C35 145 45 162 80 137 S125 142 160 115 S200 130 235 105 S280 119 315 87 S360 104 395 78 S440 93 475 67 S520 90 555 48 S600 70 635 43 S685 50 720 22"
-            fill="none"
-            stroke="#9487ff"
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
-          />
+/* DATA DISPLAY */
 
-          <circle cx="720" cy="22" r="4" fill="#b5aaff" />
-        </svg>
-      </div>
+export function NavBadge({ position }) {
+  if (position.valuationBasis !== "nav") {
+    return <span className="ss-badge">Cost basis</span>;
+  }
 
-      <div className="ss-chart-labels">
-        <span>01 NOV</span>
-        <span>05 NOV</span>
-        <span>09 NOV</span>
-        <span>13 NOV</span>
-        <span>16 NOV</span>
-      </div>
-    </div>
+  const age = position.navUpdatedAt
+    ? Math.floor((Date.now() - new Date(position.navUpdatedAt)) / 1000)
+    : null;
+
+  return (
+    <span className={`ss-badge ${position.navStale ? "warn" : "ok"}`}>
+      NAV {position.navStale ? "stale" : "live"} · {timeAgo(age)}
+    </span>
   );
 }
 
-export function HoldingsTable() {
+export function HoldingsTable({ positions, limit, onRemove }) {
+  const rows = limit ? positions.slice(0, limit) : positions;
+
   return (
     <div className="ss-table-scroll">
       <table className="ss-holdings-table">
         <thead>
           <tr>
             <th>ASSET</th>
-            <th>ALLOCATION</th>
+            <th>WEIGHT</th>
             <th>VALUE</th>
-            <th>CHANGE</th>
+            <th>P&amp;L (NAV)</th>
+            <th>PRICING</th>
+            {onRemove && <th />}
           </tr>
         </thead>
 
         <tbody>
-          {holdings.map((item) => (
-            <tr key={item.symbol}>
+          {rows.map((p) => (
+            <tr key={p.id}>
               <td>
-                <strong>{item.symbol}</strong>
-                <span>{item.name}</span>
+                <strong>{p.symbol}</strong>
+                <span>
+                  {num(p.quantity, 4)} tokens
+                  {p.shareEquivalent !== null &&
+                    ` · ${num(p.shareEquivalent, 4)} sh (x${num(p.multiplier, 6)})`}
+                </span>
               </td>
-
-              <td>{item.allocation}</td>
-              <td>{item.value}</td>
-
+              <td>{pct(p.weightPct)}</td>
+              <td>{usd(p.value)}</td>
               <td
                 className={
-                  item.positive ? "ss-positive" : "ss-negative"
+                  p.unrealizedPnl === null
+                    ? ""
+                    : p.unrealizedPnl >= 0
+                      ? "ss-positive"
+                      : "ss-negative"
                 }
               >
-                {item.change}
+                {signedUsd(p.unrealizedPnl)}
               </td>
+              <td>
+                <NavBadge position={p} />
+              </td>
+              {onRemove && (
+                <td>
+                  <button
+                    className="ss-link-button"
+                    onClick={() => onRemove(p)}
+                    aria-label={`Remove ${p.symbol}`}
+                  >
+                    Remove
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+const PALETTE = ["#9487ff", "#67c5bd", "#d6ad6c", "#e57a8a", "#6c9bff", "#a3d977", "#c58cf0"];
+
+export function AllocationBars({ positions }) {
+  if (positions.length === 0) return null;
+
+  return (
+    <>
+      <div className="ss-allocation-bar">
+        {positions.map((p, i) => (
+          <span
+            key={p.id}
+            style={{ width: `${p.weightPct}%`, background: PALETTE[i % PALETTE.length] }}
+            title={`${p.symbol} ${pct(p.weightPct)}`}
+          />
+        ))}
+      </div>
+
+      {positions.map((p, i) => (
+        <div className="ss-allocation-row" key={p.id}>
+          <i style={{ background: PALETTE[i % PALETTE.length] }} />
+          <span>{p.symbol}</span>
+          <strong>{pct(p.weightPct)}</strong>
+        </div>
+      ))}
+    </>
   );
 }

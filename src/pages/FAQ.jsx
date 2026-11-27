@@ -1,52 +1,39 @@
-
 import React from "react";
+
 import SiteLayout from "../components/SiteLayout.jsx";
 
-const questions = [
-  {
-    question: "What is StockSentry?",
-    answer: "StockSentry is an autonomous equity intelligence platform designed to coordinate research, quantitative analysis, portfolio construction and risk oversight."
-  },
-  {
-    question: "Does StockSentry execute real trades?",
-    answer: "The initial experience focuses on research and simulated portfolio execution. Live trading is not implied and would require supported brokerage integrations, explicit authorization and appropriate safeguards."
-  },
-  {
-    question: "How do the agents work together?",
-    answer: "Specialist agents handle different research and portfolio tasks. Their outputs are organized into a structured workflow and checked by application logic and risk policies."
-  },
-  {
-    question: "How are decisions verified?",
-    answer: "StockSentry is designed to maintain traceable decision records. Supported records can use Base for onchain verification."
-  },
-  {
-    question: "Does StockSentry guarantee investment returns?",
-    answer: "No. StockSentry is an intelligence and experimentation platform. It does not guarantee returns or replace independent financial judgment."
-  },
-  {
-    question: "Can I inspect the system architecture?",
-    answer: "Yes. Visit the Architecture and Documentation pages for the system overview and available technical references."
-  }
+const QUESTIONS = [
+  ["Does StockSentry trade for me?", "No. It never places an order, connects to a broker or holds funds. Approving a rebalance proposal only updates the holdings you track inside the app."],
+  ["Where does the price data come from?", "From Coinbase's public Tokenized Stocks API: the token list, supply, multipliers and Chainlink NAV reference prices. A NAV is a reference value, not a live bid or ask, and it holds its last value when markets are closed."],
+  ["Why do only some tokens show a price?", "Only a small number of tokens currently publish a NAV. For the rest, StockSentry shows \"No NAV\" and tracks positions at your cost basis. The Portfolio Agent only trades tokens with a fresh NAV."],
+  ["Which AI model is used?", "Meta Muse Spark writes research reports and picks which candidates to consider for a rebalance. It never sets a number: valuation, risk scores and trade sizes come from tested code."],
+  ["What does anchoring on Base do?", "It publishes a hash of a decision record to a public contract, with your wallet address and a timestamp. Anyone can then check that the record existed at that time and was not changed. It does not prove the analysis was correct."],
+  ["Who can see my portfolios and records?", "Only the wallet that created them. You sign in with a wallet signature, and the server scopes every request to that address."],
+  ["Is this financial advice?", "No. StockSentry is a research and risk tool. Model output can be wrong, so check the data gaps and cautions in each report."],
+  ["Who can use tokenized stocks?", "Coinbase's tokenized stocks are available only to people in eligible jurisdictions outside the United States, and you are responsible for following the rules that apply to you."],
 ];
 
 export default function FAQ() {
   return (
     <SiteLayout>
-      <section className="content-page faq-page">
-        <span className="section-kicker">QUESTIONS & ANSWERS</span>
-        <h1>Frequently <span className="gradient-word">asked.</span></h1>
-        <p className="page-lead">
-          A straightforward explanation of what StockSentry does
-          and what it does not claim to do.
-        </p>
+      <section className="page-hero">
+        <div className="site-wrap">
+          <span className="section-kicker">FAQ</span>
+          <h1>Straight answers.</h1>
+          <p className="page-lead">What StockSentry does, and what it deliberately does not.</p>
+        </div>
+      </section>
 
-        <div className="faq-list">
-          {questions.map((item) => (
-            <details key={item.question}>
-              <summary>{item.question}</summary>
-              <p>{item.answer}</p>
-            </details>
-          ))}
+      <section className="page-body">
+        <div className="site-wrap">
+          <div className="faq-list">
+            {QUESTIONS.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
     </SiteLayout>

@@ -1,257 +1,287 @@
-
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, FileCheck2, FileSearch, Scale, ShieldCheck } from "lucide-react";
 
-const navItems = [
-  ["Overview", "/"],
-  ["How it works", "/how-it-works"],
-  ["Features", "/features"],
-  ["Architecture", "/architecture"],
-  ["Documentation", "/docs"],
-  ["FAQ", "/faq"],
+import SiteLayout, { BasePill } from "../components/SiteLayout.jsx";
+import TokenIcon from "../components/site/TokenIcon.jsx";
+import { Loading } from "../components/dashboard/DashboardUI.jsx";
+import { useAnchorConfig, useMarketSummary, useStocks } from "../hooks/useMarket.js";
+import { num, shortDateTime, timeAgo, usd } from "../lib/format.js";
+
+const STEPS = [
+  {
+    icon: FileSearch,
+    title: "Research",
+    text: "The Research Agent reads real token data and writes a structured report: thesis, bull and bear cases, risks, and what it could not verify.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Check",
+    text: "Risk Guardian tests a portfolio against fixed rules for position size, top-three concentration and diversification. The rules are code, not a model.",
+  },
+  {
+    icon: Scale,
+    title: "Propose",
+    text: "The Portfolio Agent suggests a simulated rebalance. A deterministic engine sizes every trade, and the same risk rules re-check the result.",
+  },
+  {
+    icon: FileCheck2,
+    title: "Prove",
+    text: "You approve or reject. Each decision is hashed, and the hash can be anchored on Base so anyone can verify when it existed.",
+  },
 ];
 
-function Home() {
-  const [menuOpen, setMenuOpen] = React.useState(false);
+function LiveMarketCard({ summary }) {
+  const { data, loading } = useStocks({ sort: "nav", hasNav: true, limit: 5 });
+  const rows = data?.data ?? [];
 
   return (
-    <main>
-      <section className="hero-shell" id="overview">
-        <div className="ambient ambient-cyan" />
-        <div className="ambient ambient-blue" />
+    <div className="live-card">
+      <div className="live-card-head">
+        <strong>Tokenized stocks on Base</strong>
+        <span className={`live-dot ${rows.length ? "" : "off"}`}>
+          <i /> NAV reference
+        </span>
+      </div>
 
-        <div className="site-frame">
-          <header className="topbar">
-            <Link className="wordmark" to="/" aria-label="StockSentry home">
-              <span className="brand-mark"><span /></span>
-              <span>Stock<span className="wordmark-light">Sentry</span></span>
-            </Link>
+      {loading && !rows.length && <Loading label="Loading live data..." />}
 
-            <nav className="desktop-nav" aria-label="Main navigation">
-              {navItems.slice(0, 4).map(([label, path]) => (
-                <Link key={label} to={path}>{label}</Link>
-              ))}
-              <Link to="/docs">
-                Resources <span className="tiny-chevron">⌄</span>
-              </Link>
-            </nav>
-
-            <Link className="nav-cta" to="/app">
-              Enter Dashboard <ArrowUpRight size={13} strokeWidth={1.8} />
-            </Link>
-
-            <button
-              className="menu-toggle"
-              onClick={() => setMenuOpen(!menuOpen)}
-              aria-label="Toggle navigation"
-            >
-              {menuOpen ? <X size={20} /> : <Menu size={20} />}
-            </button>
-          </header>
-
-          {menuOpen && (
-            <nav className="mobile-nav">
-              {navItems.map(([label, path]) => (
-                <Link key={label} to={path} onClick={() => setMenuOpen(false)}>
-                  {label}
-                </Link>
-              ))}
-              <Link to="/app" onClick={() => setMenuOpen(false)}>
-                Enter Dashboard ↗
-              </Link>
-            </nav>
-          )}
-
-          <div className="hero-content">
-            <div className="eyebrow">
-              <span className="eyebrow-dot" />
-              AUTONOMOUS EQUITY INTELLIGENCE
-            </div>
-
-            <h1>
-              Financial clarity,<br />
-              built for <span className="gradient-word">what's next.</span>
-            </h1>
-
-            <p className="hero-copy">
-              Intelligent research. Disciplined portfolios. Verifiable decisions.
-              <br className="desktop-break" />
-              One autonomous financial intelligence system.
-            </p>
-
-            <div className="hero-actions">
-              <Link className="primary-button" to="/app">
-                Enter the Dashboard <ArrowUpRight size={15} />
-              </Link>
-              <Link className="text-button" to="/how-it-works">
-                Explore the platform <span>↗</span>
-              </Link>
-            </div>
-
-            <div className="trust-line">
-              <div className="trust-orbit"><i /><i /><i /><i /></div>
-              <span>Research with evidence. Decisions with accountability.</span>
+      {rows.map((s) => (
+        <div className="live-row" key={s.contractAddress}>
+          <div className="ss-token">
+            <TokenIcon stock={s} />
+            <div>
+              <strong>{s.symbol}</strong>
+              <span>{s.name}</span>
             </div>
           </div>
-
-          <div className="orb-scene" aria-hidden="true">
-            <div className="orb-halo" />
-            <div className="orb">
-              <div className="orb-inner-glow" />
-              <div className="orb-grid" />
-            </div>
-            <div className="orb-ring ring-one" />
-            <div className="orb-ring ring-two" />
-            <div className="orb-ring ring-three" />
-            <div className="light-point light-one" />
-            <div className="light-point light-two" />
-            <div className="light-point light-three" />
-            <div className="light-point light-four" />
-            <div className="horizon-line" />
-          </div>
-
-          <div className="signal-strip">
-            <span>RESEARCH</span><b />
-            <span>QUANTITATIVE ANALYSIS</span><b />
-            <span>PORTFOLIO INTELLIGENCE</span><b />
-            <span>ONCHAIN VERIFICATION</span>
-          </div>
-
-          <div className="metrics-band">
-            <div className="metric">
-              <span className="metric-label">AGENT NETWORK</span>
-              <strong>Multi-agent</strong>
-              <small>Specialized intelligence</small>
-            </div>
-            <div className="metric">
-              <span className="metric-label">DECISION PROCESS</span>
-              <strong>Evidence-led</strong>
-              <small>Structured, traceable outputs</small>
-            </div>
-            <div className="metric">
-              <span className="metric-label">RISK OVERSIGHT</span>
-              <strong>Policy-first</strong>
-              <small>Human approval where required</small>
-            </div>
+          <div className="live-price">
+            <strong>{usd(s.navPrice)}</strong>
+            <span>{timeAgo(s.nav.ageSeconds)}</span>
           </div>
         </div>
-      </section>
+      ))}
 
-      <section className="intro-section" id="how-it-works">
-        <div className="section-kicker">A MORE DISCIPLINED WAY TO BUILD</div>
-        <h2>
-          From market signals<br />
-          to <span className="gradient-word">verifiable decisions.</span>
-        </h2>
-        <p>
-          StockSentry coordinates specialist agents across research,
-          quantitative analysis, portfolio construction and risk oversight —
-          with a clear record of every decision.
-        </p>
-        <div className="workflow">
-          {["Research", "Analyze", "Allocate", "Protect", "Verify"].map((step, index) => (
-            <div className="workflow-step" key={step}>
-              <span className="step-number">0{index + 1}</span>
-              <span>{step}</span>
-              {index !== 4 && <span className="step-arrow">→</span>}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="quiet-section" id="features">
-        <div>
-          <span className="section-kicker">CAPABILITIES</span>
-          <h2>Intelligence with<br />a clear chain of reasoning.</h2>
-        </div>
-        <p>
-          Specialized agents work together. Deterministic systems calculate
-          the numbers. Risk policies constrain actions. Audit records make
-          decisions inspectable.
-        </p>
-      </section>
-
-      <section className="architecture-section" id="architecture">
-        <span className="section-kicker">UNDER THE SURFACE</span>
-        <h2>Designed for accountable autonomy.</h2>
-        <div className="architecture-flow">
-          <span>Research Agent</span><i>+</i>
-          <span>Quant Agent</span><i>+</i>
-          <span>Portfolio Agent</span><i>→</i>
-          <span className="risk-node">Risk Guardian</span><i>→</i>
-          <span>Decision Registry</span>
-        </div>
-      </section>
-
-      <section className="docs-section" id="documentation">
-        <span className="section-kicker">BUILD WITH STOCKSENTRY</span>
-        <h2>
-          Clear documentation.<br />
-          <span className="gradient-word">No black boxes.</span>
-        </h2>
-        <p>
-          Explore setup instructions, architecture notes, API guides
-          and integration references.
-        </p>
-        <Link className="docs-link" to="/docs">
-          Explore documentation <ArrowUpRight size={15} />
-        </Link>
-      </section>
-
-      <section className="faq-section" id="faq">
-        <span className="section-kicker">QUESTIONS</span>
-        <h2>Frequently asked.</h2>
-        <details>
-          <summary>Does StockSentry execute real trades?</summary>
-          <p>
-            The initial experience focuses on research and simulated portfolio
-            execution. Any future live execution requires supported integrations,
-            explicit authorization and applicable eligibility checks.
-          </p>
-        </details>
-        <details>
-          <summary>How are agent decisions checked?</summary>
-          <p>
-            Structured agent outputs are validated by deterministic application
-            logic and risk policies. Decision fingerprints can be recorded
-            and verified on Base.
-          </p>
-        </details>
-        <details>
-          <summary>Does StockSentry guarantee investment returns?</summary>
-          <p>
-            No. StockSentry is an intelligence and experimentation platform,
-            not a guarantee of performance or financial advice.
-          </p>
-        </details>
-      </section>
-
-      <footer className="footer" id="footer">
-        <div className="footer-top">
-          <Link className="wordmark footer-brand" to="/">
-            <span className="brand-mark"><span /></span>
-            <span>Stock<span className="wordmark-light">Sentry</span></span>
-          </Link>
-          <span className="footer-tagline">Intelligence you can inspect.</span>
-        </div>
-
-        <nav className="footer-nav" aria-label="Footer navigation">
-          {navItems.map(([label, path]) => (
-            <Link key={label} to={path}>{label}</Link>
-          ))}
-          <Link className="footer-launch" to="/app">
-            Launch App <ArrowUpRight size={13} />
-          </Link>
-        </nav>
-
-        <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} StockSentry. All rights reserved.</span>
-          <span>Built on Base · Autonomous equity intelligence</span>
-        </div>
-      </footer>
-    </main>
+      <div className="live-card-foot">
+        <span>
+          {summary?.navUpdatedAt
+            ? `Latest NAV update ${shortDateTime(summary.navUpdatedAt)}`
+            : "Waiting for NAV data"}
+        </span>
+        <Link to="/markets">All markets</Link>
+      </div>
+    </div>
   );
 }
 
-export default Home;
+function StatBand({ summary, config }) {
+  const v = (n) => (summary ? num(n, 0) : "—");
+
+  return (
+    <div className="stat-band">
+      <div className="stat">
+        <strong>{v(summary?.tokens)}</strong>
+        <span>Tokenized stocks tracked</span>
+      </div>
+      <div className="stat">
+        <strong>{v(summary?.withSupply)}</strong>
+        <span>With tokens in circulation</span>
+      </div>
+      <div className="stat">
+        <strong>{v(summary?.withNav)}</strong>
+        <span>Publishing a NAV price</span>
+      </div>
+      <div className="stat">
+        <strong style={{ fontSize: 28 }}>{config?.enabled ? config.chainName : "—"}</strong>
+        <span>Where decision hashes are anchored</span>
+      </div>
+    </div>
+  );
+}
+
+function MarketsPreview() {
+  const { data, loading } = useStocks({ sort: "supply", limit: 8 });
+  const rows = data?.data ?? [];
+
+  return (
+    <div className="market-table-wrap">
+      <table className="market-table" style={{ minWidth: 560 }}>
+        <thead>
+          <tr>
+            <th>TOKEN</th>
+            <th className="num">NAV PRICE</th>
+            <th className="num">TOKENS ISSUED</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((s) => (
+            <tr key={s.contractAddress}>
+              <td>
+                <div className="ss-token">
+                  <TokenIcon stock={s} />
+                  <div>
+                    <strong>{s.symbol}</strong>
+                    <span>{s.name}</span>
+                  </div>
+                </div>
+              </td>
+              <td className="num">
+                {s.nav.hasNav ? <strong>{usd(s.navPrice)}</strong> : <span className="ss-muted">No NAV</span>}
+              </td>
+              <td className="num">{s.totalSupply ? num(s.totalSupply, 0) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {loading && !rows.length && <Loading label="Loading tokenized stocks..." />}
+    </div>
+  );
+}
+
+export default function Home() {
+  const { data: summary } = useMarketSummary();
+  const { data: config } = useAnchorConfig();
+
+  return (
+    <SiteLayout>
+      <section className="hero">
+        <div className="site-wrap">
+          <div className="hero-grid">
+            <div>
+              <BasePill />
+              <h1>
+                Research, risk and <em>proof</em> for tokenized stocks.
+              </h1>
+              <p className="hero-lead">
+                AI agents research Coinbase tokenized stocks on Base. A rules engine checks every
+                portfolio change. Each decision gets a hash you can anchor onchain, so the reasoning
+                can be checked later.
+              </p>
+              <div className="hero-actions">
+                <Link className="btn" to="/app">
+                  Launch app <ArrowUpRight size={16} />
+                </Link>
+                <Link className="btn-ghost" to="/markets">
+                  Browse markets
+                </Link>
+              </div>
+              <p className="hero-note">
+                Analysis only. StockSentry never places a trade or holds funds.
+              </p>
+            </div>
+
+            <LiveMarketCard summary={summary} />
+          </div>
+
+          <div style={{ marginTop: 56 }}>
+            <StatBand summary={summary} config={config} />
+          </div>
+        </div>
+      </section>
+
+      <section className="section section-tint">
+        <div className="site-wrap">
+          <div className="section-head">
+            <span className="section-kicker">How it works</span>
+            <h2>Agents propose. Rules check. You decide.</h2>
+            <p className="section-lead">
+              Each step is a separate component, so you can see which part used a model and which part
+              is plain, testable code.
+            </p>
+          </div>
+
+          <div className="steps">
+            {STEPS.map(({ icon: Icon, title, text }) => (
+              <article className="step" key={title}>
+                <span className="step-no"><Icon size={18} aria-hidden="true" /></span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+                <span className="tag live">Live</span>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="site-wrap">
+          <div className="section-head">
+            <span className="section-kicker">Markets</span>
+            <h2>The tokenized stocks you can research today.</h2>
+            <p className="section-lead">
+              Live from the public Tokenized Stocks API. Only some tokens publish a NAV price, and
+              StockSentry shows "No NAV" instead of guessing one.
+            </p>
+          </div>
+
+          <MarketsPreview />
+
+          <div style={{ marginTop: 20 }}>
+            <Link className="btn-ghost" to="/markets">
+              See the top 50 and search all {summary ? num(summary.tokens, 0) : ""} tokens
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="section section-tint">
+        <div className="site-wrap split">
+          <div>
+            <span className="section-kicker">Proof on Base</span>
+            <h2>Every decision leaves a receipt.</h2>
+            <p className="section-lead">
+              Research reports, risk checks and rebalance decisions are stored with a SHA-256 hash of
+              their evidence. Anchor a hash from your own wallet and the registry records who anchored
+              it and when. Change one character of the record and the hash no longer matches.
+            </p>
+            <p className="page-note">
+              Anchoring proves a record existed and was not altered. It does not prove the analysis is right.
+            </p>
+          </div>
+
+          <div className="panel-card">
+            <div className="kv">
+              <span>Registry</span>
+              <strong>EvidenceRegistry</strong>
+            </div>
+            <div className="kv">
+              <span>Network</span>
+              <strong>{config?.enabled ? config.chainName : "Not configured"}</strong>
+            </div>
+            <div className="kv">
+              <span>Contract</span>
+              {config?.enabled ? (
+                <a
+                  className="ss-mono"
+                  href={`${config.explorerBase}/address/${config.registryAddress}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {config.registryAddress}
+                </a>
+              ) : (
+                <strong>—</strong>
+              )}
+            </div>
+            <div className="kv">
+              <span>Who can anchor</span>
+              <strong>Anyone. First anchor of a hash wins and cannot be changed.</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="cta-band">
+        <div className="site-wrap cta-band-inner">
+          <div>
+            <h2>Try it with your own portfolio.</h2>
+            <p>Sign in with a wallet. No password, no gas, no funds moved.</p>
+          </div>
+          <Link className="btn btn-white" to="/app">
+            Launch app <ArrowUpRight size={16} />
+          </Link>
+        </div>
+      </section>
+    </SiteLayout>
+  );
+}

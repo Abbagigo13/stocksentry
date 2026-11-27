@@ -1,0 +1,83 @@
+/* Design tokens. Base-aligned: white canvas, near-black ink, Base Blue as the single accent. */
+:root {
+  --blue: #0000ff;
+  --blue-hover: #0000cc;
+  --blue-soft: #eef0ff;
+  --blue-line: #c9ccff;
+
+  --ink: #0a0b0d;
+  --ink-2: #32353d;
+  --muted: #5b616e;
+  --faint: #8a919e;
+
+  --line: #dee1e7;
+  --line-strong: #c4c9d2;
+  --surface: #ffffff;
+  --canvas: #f6f7f9;
+  --subtle: #eef0f3;
+
+  /* Semantic only */
+  --green: #098551;
+  --green-soft: #e6f4ed;
+  --red: #cf202f;
+  --red-soft: #fcebec;
+  --amber: #a15c07;
+  --amber-soft: #fcf1de;
+
+  --font-display: "Space Grotesk", "DM Sans", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+  --font-mono: "DM Mono", ui-monospace, monospace;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --shadow: 0 1px 2px rgba(10, 11, 13, 0.05), 0 8px 24px rgba(10, 11, 13, 0.05);
+  --focus: 0 0 0 3px rgba(0, 0, 255, 0.22);
+
+  --blue-text: #0000ff;
+  --on-ink: #ffffff;
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --footer-bg: #0a0b0d;
+  --overlay: rgba(10, 11, 13, 0.4);
+  --green-line: #b5dec9;
+  --amber-line: #ecd09c;
+  --red-line: #f0b9bd;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --blue: #2b2bff;
+  --blue-hover: #4646ff;
+  --blue-soft: rgba(70, 70, 255, 0.16);
+  --blue-line: rgba(130, 138, 255, 0.4);
+  --blue-text: #9aa2ff;
+
+  --ink: #f2f4f7;
+  --ink-2: #c9ced8;
+  --muted: #9aa1ad;
+  --faint: #737a87;
+
+  --line: #262a33;
+  --line-strong: #3a3f4c;
+  --surface: #12141a;
+  --canvas: #0a0b0e;
+  --subtle: #1a1d25;
+
+  --green: #3ccf8e;
+  --green-soft: rgba(60, 207, 142, 0.14);
+  --red: #ff6d7a;
+  --red-soft: rgba(255, 109, 122, 0.14);
+  --amber: #f0b44e;
+  --amber-soft: rgba(240, 180, 78, 0.14);
+
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 28px rgba(0, 0, 0, 0.35);
+  --focus: 0 0 0 3px rgba(130, 138, 255, 0.4);
+  --on-ink: #0a0b0d;
+  --header-bg: rgba(10, 11, 14, 0.88);
+  --footer-bg: #050608;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --green-line: rgba(60, 207, 142, 0.35);
+  --amber-line: rgba(240, 180, 78, 0.35);
+  --red-line: rgba(255, 109, 122, 0.35);
+  color-scheme: dark;
+}

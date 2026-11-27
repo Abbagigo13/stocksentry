@@ -1,6 +1,7 @@
 
 import app from "./app.js";
 import { env } from "./config/env.js";
+import { startCatalogRefresh } from "./services/tokenizedStocks.js";
 
 const server = app.listen(env.PORT, () => {
   console.log("");
@@ -12,6 +13,8 @@ const server = app.listen(env.PORT, () => {
   console.log(`Health:      http://localhost:${env.PORT}/api/v1/health`);
   console.log("====================================");
   console.log("");
+
+  if (env.NODE_ENV !== "test") startCatalogRefresh();
 });
 
 function shutdown(signal) {
