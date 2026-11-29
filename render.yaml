@@ -1,0 +1,33 @@
+# Render blueprint for the StockSentry API. Secrets are set in the Render dashboard (sync: false).
+services:
+  - type: web
+    name: stocksentry-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install && npm run db:migrate
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: FRONTEND_URL
+        sync: false
+      - key: AUTH_ALLOWED_DOMAINS
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: MODEL_API_KEY
+        sync: false
+      - key: ANCHOR_REGISTRY_ADDRESS
+        value: "0xc7b81d5f6d09c8b3d601a9a34f4051c9cfad4cba"
+      - key: ANCHOR_CHAIN_ID
+        value: "84532"
+      - key: BUILDER_CODE
+        sync: false
