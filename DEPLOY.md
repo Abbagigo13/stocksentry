@@ -29,7 +29,7 @@ Free Render services sleep when idle, so the first request after a pause is slow
 
 Import the repo with the repo root as the project root. The build command is `npm run build` and the output folder is `dist`. `vercel.json` and `netlify.toml` already add the single-page-app rewrite.
 
-Set one variable: `VITE_API_URL` = your API address from step 2 (no trailing slash). Then go back to step 2 and fill `FRONTEND_URL` and `AUTH_ALLOWED_DOMAINS` with the web app address, and redeploy the API. If wallet sign-in says the domain is not allowed, this is the cause.
+Set `VITE_API_URL` = your API address from step 2 (no trailing slash). Optionally set `VITE_WALLETCONNECT_PROJECT_ID` (a free project id from https://cloud.reown.com) to add the WalletConnect QR option to the wallet dialog. Without it, only installed browser wallets are listed. Then go back to step 2 and fill `FRONTEND_URL` and `AUTH_ALLOWED_DOMAINS` with the web app address, and redeploy the API. If wallet sign-in says the domain is not allowed, this is the cause.
 
 ## Notes
 

@@ -1,14 +1,15 @@
 import { api, ApiError } from "./api.js";
 import { setSession } from "./session.js";
+import { rememberWallet } from "./wallet.js";
 
 /**
- * Sign in with an Ethereum wallet (EIP-4361). The wallet signs a message that
+ * Sign in with the wallet the visitor picked (EIP-4361). The wallet signs a message that
  * names this site and a one-time nonce from the server. No transaction is sent
  * and no gas is paid.
  */
-export async function signInWithWallet() {
-  if (!window.ethereum) {
-    throw new ApiError("No browser wallet found. Install MetaMask or Coinbase Wallet.");
+export async function signInWithWallet(selected) {
+  if (!selected?.provider) {
+    throw new ApiError("Choose a wallet to continue.");
   }
 
   // viem is large, so it is loaded only when someone signs in.
@@ -17,7 +18,7 @@ export async function signInWithWallet() {
     import("viem/siwe"),
   ]);
 
-  const wallet = createWalletClient({ transport: custom(window.ethereum) });
+  const wallet = createWalletClient({ transport: custom(selected.provider) });
   const [address] = await wallet.requestAddresses();
   const chainId = await wallet.getChainId();
   const { nonce } = (await api.get("/auth/nonce")).data;
@@ -36,6 +37,7 @@ export async function signInWithWallet() {
   const signature = await wallet.signMessage({ account: address, message });
   const session = (await api.post("/auth/verify", { message, signature })).data;
 
+  rememberWallet(selected);
   setSession(session);
   return session;
 }

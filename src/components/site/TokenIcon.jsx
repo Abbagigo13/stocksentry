@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 
+import { tokenIconUrl } from "../../lib/api.js";
+
 /** Token logo from the issuer's metadata, with initials if it is missing or fails to load. */
 export default function TokenIcon({ stock, size = 36 }) {
   const [failed, setFailed] = useState(false);
@@ -7,12 +9,11 @@ export default function TokenIcon({ stock, size = 36 }) {
 
   return (
     <span className="ss-token-icon" style={{ width: size, height: size }} aria-hidden="true">
-      {stock.iconUrl && !failed ? (
+      {stock.iconUrl && stock.contractAddress && !failed ? (
         <img
-          src={stock.iconUrl}
+          src={tokenIconUrl(stock.contractAddress)}
           alt=""
           loading="lazy"
-          referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
         />
       ) : (

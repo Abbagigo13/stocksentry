@@ -205,7 +205,7 @@ The diagram describes the intended architecture. Not all services and integratio
 - Research Agent (Meta Muse Spark) producing validated, ledgered reports.
 - Public site (landing, markets, how it works, features, architecture, docs, FAQ) with live market data, and a Markets view of the top 50 tokenized stocks with search across the whole catalog (about 425 tokens).
 - Base-aligned design system (Base Blue, near-black ink, Space Grotesk and DM Sans) with light and dark modes. It follows the system setting until you pick one with the toggle.
-- Wallet sign-in (Sign-In with Ethereum). Portfolios, research, proposals and ledger records belong to the signed-in wallet.
+- Wallet sign-in (Sign-In with Ethereum) with a "Choose your wallet" dialog that lists installed browser wallets (and WalletConnect when `VITE_WALLETCONNECT_PROJECT_ID` is set). Portfolios, research, proposals and ledger records belong to the signed-in wallet.
 - Rate limits, input sanitizing for model prompts, and a live prompt-injection check.
 - SHA-256 evidence hashing with re-verification.
 - Onchain anchoring of evidence hashes to an `EvidenceRegistry` contract on Base Sepolia, signed from the user's own wallet with Base Builder Code attribution.

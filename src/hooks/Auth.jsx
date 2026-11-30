@@ -9,6 +9,7 @@ import React, {
 
 import { api } from "../lib/api.js";
 import { clearSession, getSession } from "../lib/session.js";
+import { forgetWallet } from "../lib/wallet.js";
 
 const AuthContext = createContext(null);
 
@@ -54,6 +55,7 @@ export function AuthProvider({ children }) {
 
   const signOut = useCallback(() => {
     localStorage.removeItem("stocksentry.portfolioId");
+    forgetWallet();
     clearSession();
   }, []);
 

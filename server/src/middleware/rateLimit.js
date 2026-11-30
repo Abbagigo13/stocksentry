@@ -12,7 +12,7 @@ export const generalLimiter = rateLimit({
   ...base,
   windowMs: 15 * 60 * 1000,
   limit: 600,
-  skip: (req) => req.path.startsWith("/v1/health"),
+  skip: (req) => req.path.startsWith("/v1/health") || req.path.startsWith("/v1/market/icons/"),
   message: body("RATE_LIMITED", "Too many requests. Slow down and try again shortly."),
 });
 

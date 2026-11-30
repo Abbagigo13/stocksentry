@@ -8,6 +8,7 @@ import { base, baseSepolia } from "viem/chains";
 import { Attribution } from "ox/erc8021";
 
 import { api, ApiError } from "./api.js";
+import { getProvider } from "./wallet.js";
 
 const CHAINS = { [baseSepolia.id]: baseSepolia, [base.id]: base };
 const ABI = parseAbi(["function anchor(bytes32 evidenceHash)"]);
@@ -27,8 +28,9 @@ export async function anchorRecord(record, config, onStep = () => {}) {
   if (!config.enabled || !chain) {
     throw new ApiError("Onchain anchoring is not configured on the server.");
   }
-  if (!window.ethereum) {
-    throw new ApiError("No browser wallet found. Install MetaMask or Coinbase Wallet.");
+  const provider = await getProvider();
+  if (!provider) {
+    throw new ApiError("No wallet found. Sign in again and choose a wallet.");
   }
 
   // If someone already anchored this hash, record that instead of sending a
@@ -44,7 +46,7 @@ export async function anchorRecord(record, config, onStep = () => {}) {
 
   const wallet = createWalletClient({
     chain,
-    transport: custom(window.ethereum),
+    transport: custom(provider),
     dataSuffix: suffix,
   });
 
@@ -78,7 +80,7 @@ export async function anchorRecord(record, config, onStep = () => {}) {
   onStep("mining");
   const publicClient = createPublicClient({
     chain,
-    transport: custom(window.ethereum),
+    transport: custom(provider),
   });
   await publicClient.waitForTransactionReceipt({ hash });
 

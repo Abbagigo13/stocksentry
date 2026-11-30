@@ -4,6 +4,9 @@ import { clearSession, getSession } from "./session.js";
 // VITE_API_URL (for example https://api.example.com).
 const BASE = `${import.meta.env.VITE_API_URL ?? ""}/api/v1`;
 
+/** Address of a token logo. The API serves it, because the issuer's own link is blocked by browsers. */
+export const tokenIconUrl = (contractAddress) => `${BASE}/market/icons/${contractAddress}`;
+
 export class ApiError extends Error {
   constructor(message, { status, code, details } = {}) {
     super(message);

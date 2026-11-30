@@ -7,6 +7,7 @@ import { tokenizedStocks } from "../db/schema.js";
 import { AppError } from "../utils/errors.js";
 import { requireAuth } from "../middleware/auth.js";
 import { syncLimiter } from "../middleware/rateLimit.js";
+import { getTokenIcon } from "../services/tokenIcons.js";
 import { validate, pageQuery, pageMeta } from "../utils/validate.js";
 import {
   syncTokenizedStocks,
@@ -91,6 +92,21 @@ router.get("/stocks", validate({ query: listQuery }), async (req, res) => {
 });
 
 /** Stock by contract address (preferred) or ticker. Includes description. */
+/** Token logo, served from this API so browsers will draw it. Public and cacheable. */
+router.get("/icons/:address", async (req, res) => {
+  const address = String(req.params.address);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) throw new AppError(404, "NOT_FOUND", "No icon for this token.");
+  const icon = await getTokenIcon(address);
+  if (!icon) throw new AppError(404, "NOT_FOUND", "No icon for this token.");
+  res.set({
+    "Content-Type": icon.type,
+    "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+  });
+  res.send(icon.buffer);
+});
+
 router.get("/stocks/:ref", validate({ params: refParams }), async (req, res) => {
   const stock = await requireStock(req.valid.params.ref);
   res.json({
