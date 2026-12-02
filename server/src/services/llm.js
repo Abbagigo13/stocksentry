@@ -18,9 +18,13 @@ async function chat(messages, { effort, timeoutMs }) {
     );
   }
 
+  const url = `${env.MODEL_API_BASE_URL}/chat/completions`;
+  // TEMPORARY DIAGNOSTIC: remove once the production 404 is understood. Never log the key.
+  console.log(`[model] POST ${url} model=${env.MODEL_NAME} effort=${effort}`);
+
   let res;
   try {
-    res = await fetch(`${env.MODEL_API_BASE_URL}/chat/completions`, {
+    res = await fetch(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${env.MODEL_API_KEY}`,
@@ -42,7 +46,11 @@ async function chat(messages, { effort, timeoutMs }) {
   }
 
   if (!res.ok) {
-    // Never echo the response body: it can contain request details.
+    // TEMPORARY DIAGNOSTIC: the provider's own explanation goes to the server log only.
+    const providerBody = await res.text().catch((e) => `(could not read body: ${e.message})`);
+    console.error(`[model] HTTP ${res.status} from ${url}: ${providerBody}`);
+
+    // The message returned to the browser never includes the response body.
     const hint =
       res.status === 401
         ? "The API key was rejected."
