@@ -14,6 +14,20 @@ const envSchema = z.object({
   MODEL_API_KEY: z.string().optional(),
   MODEL_API_BASE_URL: z.string().url().default("https://api.meta.ai/v1"),
   MODEL_NAME: z.string().default("muse-spark-1.3"),
+  // Fallback providers, tried in MODEL_PROVIDER_ORDER. A provider without a key is skipped.
+  MODEL_PROVIDER_ORDER: z.string().default("meta,qwen,gemini"),
+  QWEN_API_KEY: z.string().optional(),
+  QWEN_API_BASE_URL: z
+    .string()
+    .url()
+    .default("https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
+  QWEN_MODEL_NAME: z.string().default("qwen-plus"),
+  GEMINI_API_KEY: z.string().optional(),
+  GEMINI_API_BASE_URL: z
+    .string()
+    .url()
+    .default("https://generativelanguage.googleapis.com/v1beta/openai"),
+  GEMINI_MODEL_NAME: z.string().default("gemini-2.5-flash"),
   TOKENIZED_STOCKS_API_URL: z
     .string()
     .url()

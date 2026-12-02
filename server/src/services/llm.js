@@ -1,16 +1,155 @@
 import { env } from "../config/env.js";
 import { AppError } from "../utils/errors.js";
 
-/** Pull the first JSON object out of a model reply (handles ``` fences and prose). */
+/** Pull the first JSON object out of a model reply (handles ``` fences, prose and <think> blocks). */
 function extractJson(text) {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
+  // Some providers put their reasoning in <think> tags, and that text can contain braces.
+  const cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, "");
+  const start = cleaned.indexOf("{");
+  const end = cleaned.lastIndexOf("}");
   if (start === -1 || end <= start) throw new Error("No JSON object in reply.");
-  return JSON.parse(text.slice(start, end + 1));
+  return JSON.parse(cleaned.slice(start, end + 1));
+}
+
+/** Providers that speak POST <base>/chat/completions with a Bearer key. */
+const PROVIDERS = {
+  meta: {
+    label: "meta",
+    key: () => env.MODEL_API_KEY,
+    baseUrl: () => env.MODEL_API_BASE_URL,
+    model: () => env.MODEL_NAME,
+    sendsReasoningEffort: true,
+  },
+  qwen: {
+    label: "qwen",
+    key: () => env.QWEN_API_KEY,
+    baseUrl: () => env.QWEN_API_BASE_URL,
+    model: () => env.QWEN_MODEL_NAME,
+    sendsReasoningEffort: false,
+  },
+  gemini: {
+    label: "gemini",
+    key: () => env.GEMINI_API_KEY,
+    baseUrl: () => env.GEMINI_API_BASE_URL,
+    model: () => env.GEMINI_MODEL_NAME,
+    sendsReasoningEffort: false,
+  },
+};
+
+/** Providers to try, in order, skipping unknown names and any without a key. */
+function configuredProviders() {
+  return env.MODEL_PROVIDER_ORDER.split(",")
+    .map((name) => name.trim().toLowerCase())
+    .filter((name, index, all) => PROVIDERS[name] && all.indexOf(name) === index)
+    .map((name) => PROVIDERS[name])
+    .filter((provider) => Boolean(provider.key()?.trim()));
+}
+
+/** Statuses that mean "this provider cannot help right now, try the next one". */
+function shouldFallBack(status) {
+  return [401, 403, 404, 429].includes(status) || status >= 500;
+}
+
+function failureHint(status) {
+  return status === 401
+    ? "The API key was rejected."
+    : status === 429
+      ? "Rate limited by the model provider."
+      : "The provider returned an error.";
+}
+
+/** Logged text never contains a configured key, even if a provider echoes one back. */
+function redact(text) {
+  let out = String(text);
+  for (const provider of Object.values(PROVIDERS)) {
+    const key = provider.key()?.trim();
+    if (key) out = out.split(key).join("[redacted]");
+  }
+  return out;
+}
+
+/** One attempt against one provider. Returns { ok: true, ... } or { ok: false, fallBack, error }. */
+async function callProvider(provider, messages, { effort, timeoutMs }) {
+  const url = `${provider.baseUrl()}/chat/completions`;
+  const model = provider.model();
+
+  const payload = { model, messages };
+  // Only Meta understands this field. Other providers can reject unknown parameters.
+  if (provider.sendsReasoningEffort) payload.reasoning_effort = effort;
+
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${provider.key().trim()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (err) {
+    const timedOut = err.name === "TimeoutError";
+    console.error(
+      redact(`[model] provider=${provider.label} failed status=${timedOut ? "timeout" : "network"} ${err.message}`).slice(0, 260)
+    );
+    return {
+      ok: false,
+      fallBack: true,
+      error: new AppError(
+        503,
+        "PROVIDER_ERROR",
+        `Model API request failed: ${timedOut ? "timed out" : err.message}`
+      ),
+    };
+  }
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    console.error(
+      redact(`[model] provider=${provider.label} failed status=${res.status} ${text.slice(0, 200)}`)
+    );
+    return {
+      ok: false,
+      fallBack: shouldFallBack(res.status),
+      // The browser only ever sees the status and a short hint, never the response body.
+      error: new AppError(503, "PROVIDER_ERROR", `Model API HTTP ${res.status}. ${failureHint(res.status)}`),
+    };
+  }
+
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    console.error(`[model] provider=${provider.label} failed status=${res.status} reply was not JSON`);
+    return {
+      ok: false,
+      fallBack: true,
+      error: new AppError(502, "PROVIDER_ERROR", "Model API returned an empty reply."),
+    };
+  }
+
+  const raw = body.choices?.[0]?.message?.content;
+  // A few providers return the text as a list of parts.
+  const content = Array.isArray(raw) ? raw.map((part) => part?.text ?? "").join("") : raw;
+  if (!content) {
+    console.error(`[model] provider=${provider.label} failed status=${res.status} empty reply`);
+    return {
+      ok: false,
+      fallBack: true,
+      error: new AppError(502, "PROVIDER_ERROR", "Model API returned an empty reply."),
+    };
+  }
+
+  const answeredBy = body.model ?? model;
+  console.log(`[model] provider=${provider.label} model=${answeredBy} status=${res.status}`);
+  return { ok: true, content, model: answeredBy, provider: provider.label };
 }
 
 async function chat(messages, { effort, timeoutMs }) {
-  if (!env.MODEL_API_KEY) {
+  const providers = configuredProviders();
+
+  if (providers.length === 0) {
     throw new AppError(
       503,
       "PROVIDER_ERROR",
@@ -18,65 +157,30 @@ async function chat(messages, { effort, timeoutMs }) {
     );
   }
 
-  const url = `${env.MODEL_API_BASE_URL}/chat/completions`;
-  // TEMPORARY DIAGNOSTIC: remove once the production 404 is understood. Never log the key.
-  console.log(`[model] POST ${url} model=${env.MODEL_NAME} effort=${effort}`);
+  let lastError;
+  for (const provider of providers) {
+    const result = await callProvider(provider, messages, { effort, timeoutMs });
+    if (result.ok) return result;
 
-  let res;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.MODEL_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: env.MODEL_NAME,
-        reasoning_effort: effort,
-        messages,
-      }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (err) {
-    throw new AppError(
-      503,
-      "PROVIDER_ERROR",
-      `Model API request failed: ${err.name === "TimeoutError" ? "timed out" : err.message}`
-    );
+    lastError = result.error;
+    // Other client errors (for example a 400) are not fixed by asking someone else.
+    if (!result.fallBack) break;
   }
 
-  if (!res.ok) {
-    // TEMPORARY DIAGNOSTIC: the provider's own explanation goes to the server log only.
-    const providerBody = await res.text().catch((e) => `(could not read body: ${e.message})`);
-    console.error(`[model] HTTP ${res.status} from ${url}: ${providerBody}`);
-
-    // The message returned to the browser never includes the response body.
-    const hint =
-      res.status === 401
-        ? "The API key was rejected."
-        : res.status === 429
-          ? "Rate limited by the model provider."
-          : "The provider returned an error.";
-    throw new AppError(503, "PROVIDER_ERROR", `Model API HTTP ${res.status}. ${hint}`);
-  }
-
-  const body = await res.json();
-  const content = body.choices?.[0]?.message?.content;
-  if (!content) throw new AppError(502, "PROVIDER_ERROR", "Model API returned an empty reply.");
-
-  return { content, model: body.model ?? env.MODEL_NAME };
+  throw lastError;
 }
 
 /**
  * Ask the model for JSON and validate it with a Zod schema. If the first reply
  * is malformed or fails validation, retry once with the validation error.
+ * `timeoutMs` applies to each provider separately.
  */
 export async function chatJson({
   system,
   user,
   schema,
   effort = "low",
-  timeoutMs = 120000,
+  timeoutMs = 30000,
 }) {
   const messages = [
     { role: "system", content: system },
@@ -113,83 +217,4 @@ export async function chatJson({
     "PROVIDER_ERROR",
     `The model did not return a valid report: ${lastError}`
   );
-}
-
-// ---------------------------------------------------------------------------------------------
-// TEMPORARY DIAGNOSTICS: remove once the production model_not_found is understood.
-// Runs once at startup, logs with the [diag] prefix, and never logs the full key.
-// ---------------------------------------------------------------------------------------------
-async function runModelDiagnostics() {
-  const raw = process.env.MODEL_API_KEY; // read before any trimming
-  const base = env.MODEL_API_BASE_URL;
-
-  try {
-    console.log(
-      `[diag] defined in process.env: MODEL_API_KEY=${raw !== undefined} MODEL_API_BASE_URL=${process.env.MODEL_API_BASE_URL !== undefined} MODEL_NAME=${process.env.MODEL_NAME !== undefined}`
-    );
-    console.log(`[diag] effective base=${base} model=${env.MODEL_NAME}`);
-
-    if (!raw) {
-      console.log("[diag] MODEL_API_KEY is empty or undefined; skipping the provider calls");
-      return;
-    }
-
-    const printable = (c) => (c === "\n" ? "\\n" : c === "\r" ? "\\r" : c === "\t" ? "\\t" : c);
-    console.log(
-      `[diag] key fingerprint: length=${raw.length} first4=${JSON.stringify(raw.slice(0, 4))} last4=${JSON.stringify(raw.slice(-4))}` +
-        ` leadingWhitespace=${/^\s/.test(raw)} trailingWhitespace=${/\s$/.test(raw)}` +
-        ` startsWithQuote=${/^["'`]/.test(raw)} endsWithQuote=${/["'`]$/.test(raw)}` +
-        ` containsNewline=${/[\r\n]/.test(raw)} containsInternalWhitespace=${/\S\s+\S/.test(raw)}` +
-        ` nonAscii=${/[^\x20-\x7e]/.test(raw)}` +
-        (/\s$|^\s/.test(raw) ? ` edgeChars=${JSON.stringify([raw[0], raw[raw.length - 1]].map(printable))}` : "")
-    );
-
-    try {
-      const ip = await fetch("https://api.ipify.org", { signal: AbortSignal.timeout(10000) }).then((r) => r.text());
-      console.log(`[diag] public egress IP: ${ip.trim()}`);
-    } catch (err) {
-      console.log(`[diag] egress IP lookup failed: ${err.message}`);
-    }
-
-    // The key exactly as the real call sends it.
-    const headers = { Authorization: `Bearer ${env.MODEL_API_KEY}` };
-
-    try {
-      const res = await fetch(`${base}/models`, { headers, signal: AbortSignal.timeout(15000) });
-      const text = await res.text();
-      let detail = text.slice(0, 500);
-      try {
-        const ids = JSON.parse(text).data?.map((m) => m.id);
-        if (Array.isArray(ids)) detail = `models=[${ids.join(", ")}]`;
-      } catch {
-        /* keep the raw text */
-      }
-      console.log(`[diag] GET ${base}/models -> HTTP ${res.status} ${detail}`);
-    } catch (err) {
-      console.log(`[diag] GET ${base}/models failed: ${err.message}`);
-    }
-
-    try {
-      const res = await fetch(`${base}/chat/completions`, {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: "muse-spark-1.3",
-          reasoning_effort: "low",
-          messages: [{ role: "user", content: "hi" }],
-        }),
-        signal: AbortSignal.timeout(60000),
-      });
-      const text = await res.text();
-      console.log(`[diag] POST ${base}/chat/completions -> HTTP ${res.status} ${text.slice(0, 200)}`);
-    } catch (err) {
-      console.log(`[diag] POST ${base}/chat/completions failed: ${err.message}`);
-    }
-  } catch (err) {
-    console.log(`[diag] diagnostics crashed: ${err.message}`);
-  }
-}
-
-if (env.NODE_ENV !== "test") {
-  setTimeout(() => void runModelDiagnostics(), 3000);
 }

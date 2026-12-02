@@ -27,7 +27,7 @@ const AGENTS = [
     description:
       "Drafts a structured research report for a tokenized stock from Tokenized Stocks data.",
     runnable: true,
-    requires: "MODEL_API_KEY",
+    requires: "A model API key (MODEL_API_KEY, QWEN_API_KEY or GEMINI_API_KEY)",
   },
   {
     name: "quant_agent",
@@ -42,7 +42,7 @@ const AGENTS = [
     description:
       "Proposes a simulated rebalance for a concentrated portfolio. A deterministic engine sizes the trades and Risk Guardian's rules re-check the result.",
     runnable: true,
-    requires: "MODEL_API_KEY (optional: falls back to a plain candidate order)",
+    requires: "A model API key (optional: falls back to a plain candidate order)",
   },
   {
     name: "risk_guardian",

@@ -124,7 +124,7 @@ Notes:
 - NAV is a reference value, not a live price. A token is not one share: `shareEquivalent` applies the current multiplier.
 - Holdings can be linked by `contractAddress` or by ticker (`NVDA` resolves to `NVDAc`).
 - Each risk assessment and each completed research report writes a Decision Ledger record with a SHA-256 evidence hash. `GET /ledger/:id/verify` recomputes it.
-- `risk_guardian` (body `{ portfolioId }`) and `research_agent` (body `{ symbol }`, needs `MODEL_API_KEY`) are runnable. Others return 501 `AGENT_NOT_IMPLEMENTED`. Research output is validated against a schema and ledgered with the exact facts the model saw.
+- `risk_guardian` (body `{ portfolioId }`) and `research_agent` (body `{ symbol }`, needs a model key: `MODEL_API_KEY`, `QWEN_API_KEY` or `GEMINI_API_KEY`; providers are tried in `MODEL_PROVIDER_ORDER`) are runnable. Others return 501 `AGENT_NOT_IMPLEMENTED`. Research output is validated against a schema and ledgered with the exact facts the model saw.
 - Portfolio Agent (`POST /agents/portfolio_agent/run`, body `{ portfolioId }`): a deterministic engine sizes every trade (self-financing, filled at NAV, per-position cap below the policy limits). The model only orders which NAV-priced candidates to add, and falls back to alphabetical order if unavailable. The result is re-checked by the risk engine; a proposal that does not pass cannot be approved. Approving applies the trades to the tracked holdings only (a simulation) and is refused if the holdings changed since the proposal (`STALE_PROPOSAL`) or it is older than 60 minutes (`PROPOSAL_EXPIRED`). Proposals and decisions are written to the ledger.
 - Still planned: the Quant agent.
 

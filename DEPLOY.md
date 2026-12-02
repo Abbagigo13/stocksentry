@@ -15,6 +15,7 @@ Create a database on any hosted Postgres (Neon and Supabase both have free tiers
 | --- | --- |
 | `DATABASE_URL` | the Postgres connection string from step 1 |
 | `MODEL_API_KEY` | your Meta model API key |
+| `QWEN_API_KEY`, `GEMINI_API_KEY` | optional fallback providers, used in that order if Meta fails |
 | `BUILDER_CODE` | your Base Builder Code |
 | `FRONTEND_URL` | the web app address from step 3, with no trailing slash |
 | `AUTH_ALLOWED_DOMAINS` | the web app host only, for example `stocksentry.vercel.app` (comma separated for several) |
