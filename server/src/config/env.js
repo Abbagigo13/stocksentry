@@ -27,7 +27,7 @@ const envSchema = z.object({
     .string()
     .url()
     .default("https://generativelanguage.googleapis.com/v1beta/openai"),
-  GEMINI_MODEL_NAME: z.string().default("gemini-2.5-flash"),
+  GEMINI_MODEL_NAME: z.string().default("gemini-3.5-flash-lite"),
   TOKENIZED_STOCKS_API_URL: z
     .string()
     .url()
